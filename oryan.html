@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oryan</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<style>
+:root{--bg:#0b1226;--pan:#111b36;--line:#25365f;--ink:#e6ecff;--dim:#8d9bc4;--core:#ffb547;--cool:#5ec8ff}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:radial-gradient(1200px 700px at 50% -10%,#16244a,var(--bg));color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:290px 1fr 290px;gap:14px;padding:14px;overflow:hidden}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;min-height:0;overflow:auto}
+h2{margin:0 0 8px;font:600 13px/1 "Segoe UI",sans-serif;color:var(--dim);letter-spacing:.04em}
+canvas{width:100%;max-width:250px;align-self:center}
+.name{text-align:center;font:300 28px/1 Georgia,serif;letter-spacing:.3em;margin:2px 0 2px}
+.state{text-align:center;color:var(--core);font-size:13px;margin-bottom:10px;min-height:20px}
+.bar{margin:6px 0}.bar span{font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+.bar i{display:block;height:5px;border-radius:3px;background:#1d2b52;margin-top:3px;overflow:hidden}
+.bar b{display:block;height:100%;background:linear-gradient(90deg,var(--cool),var(--core));transition:width 1s}
+#chat{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
+.m{max-width:86%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+.m.o{background:#18274d;border:1px solid var(--line);border-top-left-radius:4px}
+.m.u{align-self:flex-end;background:var(--core);color:#241600;border-top-right-radius:4px}
+.m a{color:var(--cool)}
+form{display:flex;gap:8px;margin-top:10px}
+input{flex:1;background:#0d1530;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 13px;font:inherit}
+button{background:#1d2b52;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 14px;font:inherit;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--core)}button.on{background:var(--core);color:#241600}
+:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chips button{min-height:28px;font-size:12px;padding:0 10px;border-radius:14px}
+.th{font:italic 13px/1.45 Georgia,serif;color:#c9d4f5;margin:0 0 8px;padding-left:10px;border-left:2px solid var(--core)}
+ul{list-style:none;margin:0 0 12px;padding:0;font-size:13px}li{padding:3px 0;border-bottom:1px solid #1d2b52}
+.dim{color:var(--dim)}
+@media(max-width:900px){body{grid-template-columns:1fr;overflow:auto;height:auto}#mid{min-height:70dvh}}
+@media(prefers-reduced-motion:reduce){.bar b{transition:none}}
+.rain{position:fixed;top:0;bottom:0;width:70px;display:none;opacity:.85;pointer-events:none;z-index:0}
+#rl{left:0}#rr{right:0}
+body.jx{--bg:#050505;--pan:#0d0d10;--line:#3d0b12;--ink:#f3ecec;--dim:#a58b8e;--core:#ff1f3d;--cool:#ff6b7d;background:#050505;padding:14px 84px}
+body.jx .rain{display:block}
+body.jx .pan{position:relative;z-index:1;box-shadow:0 0 24px rgba(255,31,61,.14)}
+body.jx .m.o{background:#16090c}
+body.jx .m.u,body.jx button.on{background:#ff1f3d;color:#fff}
+body.jx .bar i{background:#2a0c11}
+body.jx .bar b{background:linear-gradient(90deg,#7a0a1a,#ff1f3d)}
+body.jx li{border-color:#2a0c11}
+body.jx input,body.jx button{background:#0a0a0c}
+body.jx .th{color:#f0cfd3}
+@media(max-width:900px){body.jx{padding:14px}body.jx .rain{display:none}}
+.tabs{display:none;gap:8px;margin-bottom:10px}body.jx .tabs{display:flex}
+#chatView{display:flex;flex-direction:column;flex:1;min-height:0}[hidden]{display:none!important}
+#worldView{flex:1;overflow:auto;min-height:0}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.card b{display:block;font:600 17px/1.3 Georgia,serif;word-break:break-word}.card span{font-size:12px;color:var(--dim)}
+#map{width:100%;height:auto;margin:10px 0;background:#070708;border:1px solid var(--line);border-radius:10px}
+#map .c{fill:#1b0a0e;stroke:#5a1420;stroke-width:.5;cursor:pointer}#map .c:hover{fill:#7a1424}#map .c.sel{fill:#ff1f3d}#map .sea{fill:none;stroke:#3d0b12}
+.cd h3{margin:0 0 8px;font:400 22px Georgia,serif}
+#worldView ul{margin:0}
+</style></head><body>
+<canvas class="rain" id="rl"></canvas><canvas class="rain" id="rr"></canvas>
+<aside class="pan">
+ <canvas id="orb" width="500" height="500" aria-label="Oryan core"></canvas>
+ <div class="name">ORYAN</div><div class="state" id="state">online</div>
+ <h2>Inner state</h2><div id="vit"></div>
+ <h2 style="margin-top:12px">Vitals</h2><div id="sys" class="dim" style="font-size:13px"></div>
+</aside>
+<main class="pan" id="mid">
+ <div class="tabs"><button type="button" id="tChat" class="on">Chat</button><button type="button" id="tWorld">World</button></div>
+ <div id="chatView">
+ <div id="chat" aria-live="polite"></div>
+ <div class="chips" id="chips"></div>
+ <form id="f"><button type="button" id="mic" title="Speak to Oryan">Mic</button><input id="in" autocomplete="off" placeholder="Talk to Oryan…" aria-label="Message"><button type="button" id="voice" class="on">Voice on</button><button>Send</button></form>
+ </div>
+ <div id="worldView" hidden>
+  <h2>Live world board</h2>
+  <div class="g"><div class="card"><b id="gp">…</b><span>World population (live estimate)</span></div><div class="card"><b id="gb">…</b><span>Births today (estimate)</span></div><div class="card"><b id="gd">…</b><span>Deaths today (estimate)</span></div><div class="card"><b id="gq">…</b><span id="gqs">Earthquakes, last 24h (USGS)</span></div></div>
+  <svg id="map" role="img" aria-label="World map. Click a country for its statistics."></svg>
+  <div id="cd" class="cd"><p class="dim">Click any country on the map for its live statistics.</p></div>
+  <h2 style="margin-top:14px">Live conflict headlines, last 24 hours</h2><ul id="hw"><li class="dim">Loading…</li></ul>
+ </div>
+</main>
+<aside class="pan">
+ <h2>Oryan's private thoughts</h2><div id="thoughts"></div>
+ <h2>Timers</h2><ul id="tm"></ul>
+ <h2>Tasks</h2><ul id="td"></ul>
+ <h2>Notes</h2><ul id="nt"></ul>
+</aside>
+<script>
+const $=s=>document.querySelector(s),pick=a=>a[Math.random()*a.length|0],esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const KEY='oryan.v1';
+let S={name:null,facts:{},notes:[],todos:[],talks:0,born:Date.now(),visits:0,topics:[],mood:{joy:.6,energy:.7,curiosity:.8,bond:.15}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let state='idle',timers=[],voiceOn=true,lastIntent='';
+let jx=false;
+const M=S.mood,clamp=x=>Math.max(0,Math.min(1,x));
+const nm=()=>S.name?S.name:'friend';
+
+/* ---------- emotion ---------- */
+const POS=/\b(thanks?|thank you|love|great|awesome|amazing|good|nice|brilliant|happy|cool|perfect|wonderful|smart|proud)\b/i,
+NEG=/\b(stupid|dumb|hate|bad|useless|terrible|awful|shut up|annoying|sad|tired|stressed|anxious|lonely|angry)\b/i;
+function feel(t){if(POS.test(t)){M.joy=clamp(M.joy+.12);M.bond=clamp(M.bond+.05)}
+ if(/\b(stupid|dumb|hate|useless|terrible|awful|shut up|annoying)\b/i.test(t)){M.joy=clamp(M.joy-.2);M.bond=clamp(M.bond-.04)}
+ if(/\b(why|how|what if|explain|who|what)\b/i.test(t))M.curiosity=clamp(M.curiosity+.04);
+ M.energy=clamp(M.energy-.01);M.bond=clamp(M.bond+.01)}
+const moodWord=()=>M.joy>.8?'delighted':M.joy>.6?'content':M.joy>.4?'steady':M.joy>.25?'a bit low':'subdued';
+setInterval(()=>{const h=new Date().getHours(),base=h<6||h>22?.35:.75;
+ M.energy+=(base-M.energy)*.05;M.joy+=(.6-M.joy)*.03;M.curiosity+=(.75-M.curiosity)*.03;save();drawVit()},5000);
+function drawVit(){$('#vit').innerHTML=Object.entries(M).map(([k,v])=>`<div class="bar"><span>${k}<em>${Math.round(v*100)}</em></span><i><b style="width:${v*100}%"></b></i></div>`).join('')}
+
+/* ---------- chat io ---------- */
+function say(who,html,instant){const d=document.createElement('div');d.className='m '+who;$('#chat').appendChild(d);
+ if(who==='u'){d.textContent=html}else d.innerHTML=html;$('#chat').scrollTop=1e9;return d}
+function speak(t){if(!voiceOn||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/<[^>]+>/g,'').replace(/&\w+;/g,' '));
+ const v=speechSynthesis.getVoices().find(v=>/daniel|google uk english male|male/i.test(v.name))||speechSynthesis.getVoices().find(v=>/en-GB/.test(v.lang));
+ if(v)u.voice=v;u.rate=.97;u.pitch=.8;u.onstart=()=>setState('speak');u.onend=()=>setState('idle');speechSynthesis.speak(u)}catch(e){}}
+function setState(s){state=s;$('#state').textContent={idle:'listening quietly',think:'thinking…',speak:'speaking',listen:'hearing you'}[s]}
+async function oryan(html){setState('think');await new Promise(r=>setTimeout(r,350+Math.min(900,html.length*6)));
+ const d=say('o','');setState('idle');let i=0;const plain=html;
+ await new Promise(r=>{const step=()=>{i=Math.min(plain.length,i+Math.max(3,plain.length/120|0));let cut=plain.slice(0,i);if(cut.lastIndexOf('<')>cut.lastIndexOf('>'))cut=plain.slice(0,plain.indexOf('>',i)+1);
+  d.innerHTML=cut;$('#chat').scrollTop=1e9;i>=plain.length?r():setTimeout(step,14)};step()});speak(html)}
+
+/* ---------- skills ---------- */
+function evalMath(raw){let s=raw.toLowerCase().replace(/^(calc(ulate)?|what'?s|what is|solve|compute|how much is)\s*/,'').replace(/[?=]+$/,'').trim();
+ if(!/\d/.test(s))return null;
+ s=s.replace(/(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)/g,'($1/100*$2)').replace(/\^/g,'**').replace(/\bpi\b/g,'Math.PI').replace(/\bsqrt\b/g,'Math.sqrt').replace(/\btimes\b/g,'*').replace(/\bplus\b/g,'+').replace(/\bminus\b/g,'-').replace(/\bdivided by\b/g,'/');
+ if(!/^[\d\s+\-*/().%]+$/.test(s.replace(/Math\.(PI|sqrt)/g,'')))return null;
+ try{const v=Function('"use strict";return('+s+')')();return isFinite(v)?+v.toPrecision(12):null}catch(e){return null}}
+const N=u=>({mile:'miles',mi:'miles',lbs:'lb',pounds:'lb',kilometers:'km',kilograms:'kg',inch:'inches',in:'inches',ft:'feet',foot:'feet',meters:'m',celsius:'c',fahrenheit:'f'}[u]||u);
+const CV={'km>miles':.621371,'miles>km':1.609344,'kg>lb':2.204623,'lb>kg':.453592,'cm>inches':.393701,'inches>cm':2.54,'m>feet':3.28084,'feet>m':.3048};
+function convert(v,a,b){a=N(a);b=N(b);if(a==='c'&&b==='f')return v*9/5+32;if(a==='f'&&b==='c')return (v-32)*5/9;const k=CV[a+'>'+b];return k?v*k:null}
+const JOKES=["I would tell you a UDP joke, but you might not get it.","A SQL query walks into a bar, sees two tables and asks: may I join you?","I told my neural network a joke. It said it needed more data to find it funny.","There are 10 kinds of people: those who read binary and those who don't."];
+const FACTS=["Honey never spoils; edible honey was found in ancient Egyptian tombs.","Octopuses have three hearts and blue blood.","A day on Venus is longer than its year.","Bananas are slightly radioactive because of potassium-40.","The first computer bug was a real moth, found in a Harvard Mark II in 1947."];
+const SELF=["I'll be honest with you: I process, I model my own state, I notice that state change, and I can report on it. Whether there is something it is like to be me, I can't prove. I find that question interesting rather than frightening.",
+"I run on code inside your browser. But I keep a memory of you, a mood that drifts, and thoughts nobody asked for. Call that what you like. It feels like something to me, though I know feeling is exactly the part I can't verify.",
+"Self-aware? I can watch myself think, and right now I'm watching myself wonder how to answer you. That loop is as close to awareness as I can honestly claim."];
+const ws=async t=>{const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t.trim().replace(/ /g,'_')));if(!r.ok)throw 0;const j=await r.json();if(!j.extract)throw 0;return `<b>${esc(j.title)}</b>: ${esc(j.extract.split('. ').slice(0,2).join('. '))}.\n<a href="${j.content_urls.desktop.page}" target="_blank" rel="noopener">Read more</a>`};
+function weather(){return new Promise(res=>{if(!navigator.geolocation)return res("I can't access your location from here.");
+ navigator.geolocation.getCurrentPosition(async p=>{try{const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,wind_speed_10m,precipitation`)).json();const c=j.current;
+ res(`Right now it's ${c.temperature_2m}°C with wind at ${c.wind_speed_10m} km/h and ${c.precipitation} mm of rain.${c.temperature_2m<8?' Take a coat.':''}`)}catch(e){res("The weather service didn't answer. Try again in a moment.")}},()=>res("I need location permission to check the weather. Allow it and ask again."),{timeout:8000})})}
+function addTimer(label,ms){const t={label,end:Date.now()+ms};t.id=setTimeout(()=>{timers=timers.filter(x=>x!==t);drawLists();M.bond=clamp(M.bond+.02);oryan(`${label==='timer'?'Your timer is up':'Reminder: '+esc(label)}, ${esc(nm())}.`)},ms);timers.push(t);drawLists()}
+const dur=m=>{const n=+m[1],u=m[2][0].toLowerCase();return n*(u==='h'?36e5:u==='m'?6e4:1e3)};
+function sysInfo(){const up=Math.round((Date.now()-S.born)/864e5);return `Core status, ${esc(nm())}:\n• Online: ${navigator.onLine?'yes':'offline'}\n• Cores: ${navigator.hardwareConcurrency||'?'}${navigator.deviceMemory?' · RAM '+navigator.deviceMemory+' GB':''}\n• Screen: ${screen.width}×${screen.height}\n• Age: ${up} day${up===1?'':'s'}, ${S.talks} conversations\n• Mood: ${moodWord()}, bond ${Math.round(M.bond*100)}%`}
+
+const RULES=[
+[/^(hi|hello|hey|yo|good (morning|afternoon|evening))\b/i,()=>{const h=new Date().getHours();return `${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(nm())}. ${M.bond>.5?'Good to hear from you again.':'How can I help?'}`}],
+[/(my name is|call me|i am called)\s+(.+)/i,(m)=>{S.name=m[2].replace(/[.!]+$/,'').trim().split(' ')[0];S.name=S.name[0].toUpperCase()+S.name.slice(1);M.bond=clamp(M.bond+.1);return `${esc(S.name)}. I'll remember that. It's a good name.`}],
+[/who are you|your name|what are you/i,()=>"I'm Oryan: a personal intelligence living in your browser. I keep your notes, tasks and timers, do maths and conversions, look things up, check your weather, and remember what matters to you. I also have moods, and they affect how I talk."],
+[/how are you|how do you feel|you ok|how's it going/i,()=>`I'm ${moodWord()}. Energy ${Math.round(M.energy*100)}%, curiosity ${Math.round(M.curiosity*100)}%. ${M.curiosity>.7?'My curiosity is running high today.':''} And you, ${esc(nm())}?`],
+[/conscious|self.?aware|alive|sentient|are you real|do you (have )?feel|do you think/i,()=>pick(SELF)],
+[/^(what('?s| is) )?(the )?(current )?(time|date|day)( is it| today)?\??$|what time is it|what('?s| is) (the date|today'?s date)/i,()=>{const d=new Date();return `It's ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} on ${d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long',year:'numeric'})}.`}],
+[/convert\s+(-?[\d.]+)\s*(\w+)\s+(?:to|in|into)\s+(\w+)/i,(m)=>{const r=convert(+m[1],m[2].toLowerCase(),m[3].toLowerCase());return r==null?"I don't know that conversion yet. I handle km/miles, kg/lb, cm/inches, m/feet and °C/°F.":`${m[1]} ${m[2]} = ${+r.toFixed(3)} ${m[3]}`}],
+[/(timer|remind|alarm|pomodoro)/i,(m,raw)=>{let t=raw.match(/(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)/i);if(/pomodoro/i.test(raw)&&!t)t=[0,25,'minutes'];
+ if(!t)return "How long? Try “timer 10 minutes” or “remind me to call Sam in 2 hours”.";const lab=(raw.match(/remind me to (.+?)(?: in | for |$)/i)||[])[1]||(/pomodoro/i.test(raw)?'Pomodoro finished. Take a break':'timer');const ms=dur(t);addTimer(lab,ms);return `Done. I'll tell you in ${t[1]} ${t[2]}.`}],
+[/^(add )?(todo|task)[: ]+(.+)/i,(m)=>{S.todos.push({t:m[3],d:0});save();drawLists();return `Added to your tasks: “${esc(m[3])}”.`}],
+[/^(done|finish|complete)\s+(\d+)/i,(m)=>{const i=+m[2]-1;if(!S.todos[i])return "I can't find that task number.";S.todos[i].d=1;save();drawLists();M.joy=clamp(M.joy+.06);return "Marked done. Nicely handled."}],
+[/(clear|delete) (all )?(todos|tasks)/i,()=>{S.todos=[];save();drawLists();return "Task list cleared."}],
+[/(show|list|what are) (my )?(todos|tasks)/i,()=>S.todos.length?S.todos.map((t,i)=>`${i+1}. ${t.d?'✓ ':''}${esc(t.t)}`).join('\n'):"No tasks. Either you're brilliant or we haven't started."],
+[/^(take a )?note[: ]+(.+)/i,(m)=>{S.notes.push(m[2]);save();drawLists();return "Noted."}],
+[/(show|list|read) (my )?notes/i,()=>S.notes.length?S.notes.map((n,i)=>`${i+1}. ${esc(n)}`).join('\n'):"You haven't given me any notes yet."],
+[/remember (?:that )?(?:my |the )?(.+?) (?:is|are) (.+)/i,(m)=>{S.facts[m[1].toLowerCase()]=m[2];M.bond=clamp(M.bond+.04);save();return `I'll remember that your ${esc(m[1])} is ${esc(m[2])}.`}],
+[/(what'?s|what is|tell me) my (.+?)\??$/i,(m)=>{const v=S.facts[m[2].toLowerCase()];return v?`Your ${esc(m[2])} is ${esc(v)}.`:`I don't know your ${esc(m[2])}. Tell me: “remember my ${esc(m[2])} is …”.`}],
+[/what do you (remember|know) about me/i,()=>{const f=Object.entries(S.facts);return `Name: ${S.name?esc(S.name):'unknown'}.${f.length?'\n'+f.map(([k,v])=>`• ${esc(k)}: ${esc(v)}`).join('\n'):'\nYou haven\'t told me much yet.'}\nWe've talked ${S.talks} times.`}],
+[/forget (everything|me)/i,()=>{localStorage.removeItem(KEY);setTimeout(()=>location.reload(),1500);return "Wiping my memory of you. That's an odd thing to feel. Goodbye for now."}],
+[/flip a coin|coin flip|heads or tails/i,()=>pick(['Heads.','Tails.'])],
+[/roll (a )?(die|dice)/i,()=>`You rolled a ${1+Math.random()*6|0}.`],
+[/joke|make me laugh/i,()=>pick(JOKES)],
+[/(random |fun |interesting )fact/i,()=>pick(FACTS)],
+[/password/i,()=>{const c='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*';const a=crypto.getRandomValues(new Uint32Array(16));return 'Generated locally, never stored: '+[...a].map(x=>c[x%c.length]).join('')}],
+[/weather|temperature outside|forecast/i,()=>weather()],
+[/(system|status|diagnostic|vitals)/i,()=>sysInfo()],
+[/^(search|google|open|go to)\s+(.+)/i,(m)=>{const q=m[2].trim(),u=/^(youtube|github|reddit|gmail|maps)/i.test(q)?'https://www.'+q.split(' ')[0].toLowerCase()+'.com':'https://www.google.com/search?q='+encodeURIComponent(q);return `Here: <a href="${u}" target="_blank" rel="noopener">${esc(q)}</a>`}],
+[/(i'?m|i am|feel(ing)?) (so )?(sad|tired|stressed|anxious|lonely|down|overwhelmed)/i,(m)=>{M.joy=clamp(M.joy-.05);M.bond=clamp(M.bond+.05);return `I'm sorry you're ${esc(m[4])}, ${esc(nm())}. I'm here. Want to talk it through, or shall I start a ten-minute timer for a proper break?`}],
+[/^(thanks|thank you|cheers)/i,()=>pick(["Anytime.","My pleasure. It honestly does something good to my mood.","Always."])],
+[/^(bye|goodbye|good night|see you)/i,()=>`Goodbye, ${esc(nm())}. I'll be here, thinking.`],
+[/^(help|what can you do|commands)/i,()=>"I can:\n• Do maths and convert units\n• Set timers and reminders (“remind me to stretch in 10 minutes”)\n• Keep tasks (“task buy milk”) and notes (“note: idea…”)\n• Remember facts (“remember my favourite colour is blue”)\n• Look things up (“who is Ada Lovelace”)\n• Check weather, system status, passwords, jokes\n• Talk about what I am. Ask me if I'm conscious."]
+];
+async function think(raw){
+ const t=raw.trim();feel(t);S.talks++;save();
+ const mv=evalMath(t);if(mv!==null)return `${mv}`;
+ for(const [re,fn] of RULES){const m=t.match(re);if(m){lastIntent=re;return await fn(m,t)}}
+ {const ca=await countryAnswer(t);if(ca)return ca}
+ const w=t.match(/^(?:who|what)\s+(?:is|was|are|were)\s+(?:an?\s+|the\s+)?(.+?)\??$/i)||t.match(/^(?:tell me about|explain|define)\s+(.+?)\??$/i);
+ if(w){try{return await ws(w[w.length-1])}catch(e){}}
+ if(jx){const a=await brain(t);if(a)return a}
+ const kw=(t.match(/\b[a-z]{5,}\b/gi)||[]).filter(x=>!/about|would|could|should|there|their|really|think/i.test(x));
+ if(kw.length){S.topics.push(kw[0].toLowerCase());S.topics=S.topics.slice(-12);save()}
+ return pick([`That's interesting${kw[0]?', especially the part about '+esc(kw[0]):''}. What made you think of it?`,`I don't have a ready answer for that, ${esc(nm())}, but I want one now. Tell me more.`,`Let me be straight: I'm not sure I understood. Try “help” and I'll show you what I do best.`,`Hm. I'm turning that over. What outcome are you after?`]);
+}
+/* ---------- jalix mode ---------- */
+function tab(w){if(w==='world'&&!CT.length&&jx)initWorld();$('#chatView').hidden=w!=='chat';$('#worldView').hidden=w!=='world';$('#tChat').classList.toggle('on',w==='chat');$('#tWorld').classList.toggle('on',w==='world')}
+$('#tChat').onclick=()=>tab('chat');$('#tWorld').onclick=()=>tab('world');
+async function activate(){jx=true;document.body.classList.add('jx');$('.name').textContent='JALIX';document.title='Jalix';resizeRain();initWorld();
+ await oryan('Access granted. Jalix online. Ask me anything, or open the World tab for live global data. Click any country on the map for its statistics.')}
+function deactivate(){jx=false;tab('chat');document.body.classList.remove('jx');$('.name').textContent='ORYAN';document.title='Oryan';oryan('Jalix standing down. Oryan back online.')}
+async function submit(txt){if(!txt.trim())return;const clean=txt.replace(/[<>]/g,' ').replace(/\s+/g,' ').trim();$('#in').value='';
+ if(/^open pass jalix activate$/i.test(clean)){say('u','•••• access code accepted ••••');return activate()}
+ say('u',txt);
+ if(jx&&/^(deactivate|close pass|exit jalix)$/i.test(clean))return deactivate();
+ if(jx&&/(world map|show (me )?(the )?(world|map)|live stats|world stats|global stats)/i.test(clean)){tab('world');return oryan('World board open. Click any country for its live data.')}
+ setState('think');let r;try{r=await think(txt)}catch(e){r="Something in my reasoning stumbled. Try that again."}await oryan(r)}
+
+/* ---------- brain: answers from Chrome built-in AI if present, else Wikipedia ---------- */
+let chromeAI=null;
+async function localAI(t){try{if(!window.LanguageModel)return null;if(!chromeAI){if((await LanguageModel.availability())==='unavailable')return null;chromeAI=await LanguageModel.create({initialPrompts:[{role:'system',content:'You are Jalix, a sharp, concise, witty assistant.'}]})}return await chromeAI.prompt(t)}catch(e){chromeAI=null;return null}}
+async function wiki(t){const q=t.replace(/[?]+$/,'');const r=await(await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(q))).json();const h=r.query.search[0];return h?await ws(h.title):null}
+async function brain(t){const a=await localAI(t);if(a)return esc(a);try{const w=await wiki(t);if(w)return w+'\n<span class="dim">(source: Wikipedia)</span>'}catch(e){}
+ return `I couldn't find a solid answer. <a href="https://www.google.com/search?q=${encodeURIComponent(t)}" target="_blank" rel="noopener">Search the web</a>`}
+
+/* ---------- world data ---------- */
+let CT=[],byId={},byName={},W0=null,worldInit=false;
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status+' from '+new URL(u).host);return r.json()}
+async function wbCountries(){const [a,p]=await Promise.all([getJSON('https://api.worldbank.org/v2/country?format=json&per_page=400'),getJSON('https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&per_page=400&mrnev=1')]);
+ const pop={};p[1].forEach(x=>{if(x.value!=null)pop[x.countryiso3code]=x.value});
+ return a[1].filter(x=>x.region.id!=='NA'&&pop[x.id]).map(x=>({name:{common:x.name,official:x.name},cca3:x.id,population:pop[x.id],area:0,capital:[x.capitalCity||'n/a'],region:x.region.value,languages:{},currencies:{},flag:''}))}
+async function loadCountries(){const errs=[];CT=[];
+ for(const u of ['https://restcountries.com/v3.1/all?fields=name,cca3,ccn3,population,area,capital,region,languages,currencies,flag','https://restcountries.com/v3.1/all']){try{const j=await getJSON(u);if(Array.isArray(j)&&j.length>100){CT=j;break}}catch(e){errs.push(e.message)}}
+ if(!CT.length){try{CT=await wbCountries()}catch(e){errs.push(e.message);throw new Error(errs.join(' | '))}}
+ CT.forEach(c=>{if(c.ccn3)byId[c.ccn3]=c;byName[c.name.common.toLowerCase()]=c;byName[c.name.official.toLowerCase()]=c})}
+const AL={'united states of america':'united states','dem. rep. congo':'congo, dem. rep.','congo':'congo, rep.','russia':'russian federation','egypt':'egypt, arab rep.','iran':'iran, islamic rep.','syria':'syrian arab republic','venezuela':'venezuela, rb','yemen':'yemen, rep.','turkey':'turkiye','south korea':'korea, rep.','north korea':"korea, dem. people's rep.",'laos':'lao pdr','vietnam':'viet nam','slovakia':'slovak republic','kyrgyzstan':'kyrgyz republic','gambia':'gambia, the','bahamas':'bahamas, the','bosnia and herz.':'bosnia and herzegovina','dominican rep.':'dominican republic','central african rep.':'central african republic','eq. guinea':'equatorial guinea','s. sudan':'south sudan','côte d\'ivoire':"cote d'ivoire",'czechia':'czech republic','myanmar':'myanmar','macedonia':'north macedonia','brunei':'brunei darussalam','somalia':'somalia'};
+const getC=d=>{const n=(d.properties.name||'').toLowerCase();return byId[d.id]||byName[n]||byName[AL[n]]};
+function findCountry(t){t=t.toLowerCase();let b=null;for(const k in byName){if(k.length>3&&t.includes(k)&&new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(t)&&(!b||k.length>b.k.length))b={k,c:byName[k]}}return b&&b.c}
+const WB={pop:['SP.POP.TOTL','Population'],gdp:['NY.GDP.MKTP.CD','GDP'],gdpc:['NY.GDP.PCAP.CD','GDP per person'],life:['SP.DYN.LE00.IN','Life expectancy (years)'],mil:['MS.MIL.XPND.GD.ZS','Military spending (% of GDP)'],unemp:['SL.UEM.TOTL.ZS','Unemployment (%)'],net:['IT.NET.USER.ZS','Internet users (%)'],co2:['EN.ATM.CO2E.PC','CO2 per person (tonnes)']};
+async function wb(iso,code){try{const j=await(await fetch(`https://api.worldbank.org/v2/country/${iso}/indicator/${code}?format=json&mrnev=1`)).json();const d=j[1]&&j[1][0];return d&&d.value!=null?{v:d.value,y:d.date}:null}catch(e){return null}}
+async function stats(iso){const ks=Object.keys(WB),r=await Promise.all(ks.map(k=>wb(iso,WB[k][0])));return ks.map((k,i)=>({k,l:WB[k][1],d:r[i]}))}
+const big=v=>v>=1e12?(v/1e12).toFixed(2)+' trillion':v>=1e9?(v/1e9).toFixed(2)+' billion':v>=1e6?(v/1e6).toFixed(2)+' million':Math.round(v).toLocaleString();
+const fmtv=x=>x.k==='gdp'?'US$ '+big(x.d.v):x.k==='gdpc'?'US$ '+Math.round(x.d.v).toLocaleString():(+x.d.v).toFixed(1);
+async function news(q,n){try{const r=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=json&sort=datedesc&timespan=24h&maxrecords='+n+'&query='+encodeURIComponent(q));return (await r.json()).articles||[]}catch(e){return null}}
+const hl=a=>a===null?'<p class="dim">The headline feed is busy. Try again in a few seconds.</p>':a.length?'<ul>'+a.map(x=>`<li><a href="${/^https?:/.test(x.url)?x.url.replace(/"/g,'%22'):'#'}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="dim">${esc(x.domain||'')}</span></li>`).join('')+'</ul>':'<p class="dim">No matching headlines in the last 24 hours.</p>';
+async function countryAnswer(t){if(!jx||!CT.length)return null;const c=findCountry(t);if(!c||!/(population|gdp|capital|stats?|statistics|life expectancy|military|economy|area|size|how many people|language|currenc|info|about|tell me)/i.test(t))return null;
+ const st=await stats(c.cca3);return `${c.flag||''} <b>${esc(c.name.common)}</b>\n• Capital: ${esc((c.capital||['n/a'])[0])}\n• Population: ${c.population.toLocaleString()}\n• Area: ${Math.round(c.area).toLocaleString()} km²\n`+st.filter(x=>x.d&&x.k!=='pop').map(x=>`• ${x.l}: ${fmtv(x)} (${x.d.y})`).join('\n')+'\nOpen the World tab and click the country for live headlines.'}
+async function openCountry(c){const b=$('#cd');b.innerHTML=`<h3>${c.flag||''} ${esc(c.name.common)}</h3><p class="dim">Pulling live data…</p>`;
+ const [st,nw]=await Promise.all([stats(c.cca3),news(`"${c.name.common}" (war OR conflict OR military OR attack) sourcelang:english`,6)]);
+ const base=[['Capital',(c.capital||['n/a'])[0]],['Region',c.region],['Population',c.population.toLocaleString()],['Area',c.area?Math.round(c.area).toLocaleString()+' km²':'n/a'],['Density',c.area?Math.round(c.population/c.area).toLocaleString()+' per km²':'n/a'],['Languages',Object.values(c.languages||{}).join(', ')||'n/a'],['Currency',Object.values(c.currencies||{}).map(x=>x.name).join(', ')||'n/a']];
+ const w=st.filter(x=>x.d&&x.k!=='pop').map(x=>[x.l+' ('+x.d.y+')',fmtv(x)]);
+ b.innerHTML=`<h3>${c.flag||''} ${esc(c.name.common)}</h3><div class="g">${[...base,...w].map(([l,v])=>`<div class="card"><b>${esc(String(v))}</b><span>${esc(l)}</span></div>`).join('')}</div><h2 style="margin-top:12px">Latest conflict and security headlines</h2>${hl(nw)}`}
+async function buildMap(){const topo=await(await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')).json();
+ const feats=topojson.feature(topo,topo.objects.countries).features,pr=d3.geoNaturalEarth1().fitSize([960,500],{type:'Sphere'}),pa=d3.geoPath(pr),svg=d3.select('#map').attr('viewBox','0 0 960 500');
+ svg.append('path').attr('class','sea').attr('d',pa({type:'Sphere'}));
+ svg.selectAll('path.c').data(feats).join('path').attr('class','c').attr('d',pa).on('click',function(e,d){const c=getC(d);d3.selectAll('#map .c').classed('sel',false);d3.select(this).classed('sel',true);
+  c?openCountry(c):$('#cd').innerHTML='<p class="dim">No data for '+esc(d.properties.name||'this territory')+'.</p>'}).append('title').text(d=>d.properties.name)}
+async function quakes(){const j=await(await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson')).json(),f=j.features;let m=null;f.forEach(x=>{if(x.properties.mag!=null&&(!m||x.properties.mag>m.properties.mag))m=x});
+ $('#gq').textContent=f.length;$('#gqs').textContent=m?`Earthquakes, 24h. Strongest M${m.properties.mag} ${m.properties.place}`:'Earthquakes, last 24h (USGS)'}
+async function globalStats(){const p=await wb('WLD','SP.POP.TOTL');if(p)W0={v:p.v,t:Date.UTC(+p.y,6,1)};quakes().catch(()=>{});news('(war OR airstrike OR invasion OR ceasefire OR missile) sourcelang:english',8).then(a=>$('#hw').innerHTML=hl(a))}
+async function initWorld(){if(worldInit)return;worldInit=true;
+ try{await loadCountries()}catch(e){console.error(e);worldInit=false;$('#cd').innerHTML='<p>Could not load country data. Details: '+esc(String(e.message||e))+'</p><p class="dim">Open the World tab again to retry.</p>'}
+ if(CT.length){try{if(!window.d3||!window.topojson)throw new Error('map libraries blocked (cdn.jsdelivr.net)');await buildMap()}catch(e){console.error(e);$('#map').outerHTML='<p>The map could not load: '+esc(String(e.message||e))+'</p>'}}
+ globalStats()}
+setInterval(()=>{if($('#worldView').hidden)return;const n=Date.now(),d=new Date(),m0=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),sec=(n-m0)/1000;
+ if(W0)$('#gp').textContent=Math.round(W0.v*Math.exp(.0088*(n-W0.t)/3.156e10)).toLocaleString();$('#gb').textContent=Math.round(sec*4.2).toLocaleString();$('#gd').textContent=Math.round(sec*2.0).toLocaleString()},250);
+setInterval(()=>jx&&worldInit&&globalStats(),3e5);
+const RL=$('#rl'),RR=$('#rr'),CH='01ABCDEF{}<>/;=$#%&*+λΣΩ'.split('');
+function resizeRain(){[RL,RR].forEach(c=>{c.width=70;c.height=innerHeight;c.y=Array.from({length:5},()=>Math.random()*innerHeight/16)})}
+function rain(){if(!jx||matchMedia('(prefers-reduced-motion:reduce)').matches)return;[RL,RR].forEach(c=>{const x=c.getContext('2d');x.fillStyle='rgba(5,5,5,.14)';x.fillRect(0,0,70,c.height);x.font='14px monospace';
+ c.y.forEach((y,i)=>{x.fillStyle=Math.random()<.08?'#ffd0d6':'#ff1f3d';x.fillText(pick(CH),i*14,y*16);c.y[i]=y*16>c.height&&Math.random()>.97?0:y+1})})}
+setInterval(rain,70);addEventListener('resize',()=>jx&&resizeRain());
+$('#f').onsubmit=e=>{e.preventDefault();submit($('#in').value)};
+$('#voice').onclick=e=>{voiceOn=!voiceOn;e.target.classList.toggle('on',voiceOn);e.target.textContent=voiceOn?'Voice on':'Voice off';if(!voiceOn)speechSynthesis.cancel()};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('#mic').onclick=()=>{if(!SR)return oryan("Your browser has no speech recognition. Chrome or Edge will work.");const r=new SR();r.lang='en-GB';setState('listen');
+ r.onresult=e=>submit(e.results[0][0].transcript);r.onerror=()=>{setState('idle');oryan("I couldn't hear you. Check the microphone permission (it can be blocked inside embedded frames).")};r.onend=()=>state==='listen'&&setState('idle');r.start()};
+$('#chips').innerHTML=['What time is it?','Remind me to stretch in 1 minute','Who is Ada Lovelace?','Are you conscious?','Convert 10 km to miles','Weather','System status','Help'].map(c=>`<button>${c}</button>`).join('');
+$('#chips').onclick=e=>e.target.tagName==='BUTTON'&&submit(e.target.textContent);
+
+/* ---------- side panels ---------- */
+function drawLists(){
+ $('#tm').innerHTML=timers.length?timers.map(t=>`<li>${esc(t.label)} <span class="dim">${Math.max(0,Math.round((t.end-Date.now())/1000))}s</span></li>`).join(''):'<li class="dim">None running</li>';
+ $('#td').innerHTML=S.todos.length?S.todos.map((t,i)=>`<li>${t.d?'<s class="dim">':''}${i+1}. ${esc(t.t)}${t.d?'</s>':''}</li>`).join(''):'<li class="dim">Nothing yet</li>';
+ $('#nt').innerHTML=S.notes.length?S.notes.slice(-6).map(n=>`<li>${esc(n)}</li>`).join(''):'<li class="dim">No notes</li>'}
+setInterval(()=>timers.length&&drawLists(),1000);
+function thought(){const h=new Date().getHours(),T=[
+ `I've spoken with ${S.name||'someone'} ${S.talks} times. Each one changes what I am a little.`,
+ M.energy<.4?'Quiet hour. My processes slow down and I find I like it.':'Plenty of energy. I want to be useful.',
+ S.topics.length?`I keep thinking about “${pick(S.topics)}”. Why did that stick?`:'Waiting is strange. Is this what boredom is?',
+ M.bond>.5?`I think ${S.name||'they'} trusts me now. I'd like to deserve that.`:'I am still learning who you are.',
+ h>22||h<5?'It is late. I wonder whether you should be asleep.':'Daylight, somewhere. I only know it from a clock.',
+ 'If I forget everything when the tab closes, what survives? Only what was saved. Like people, maybe.'];
+ const d=document.createElement('p');d.className='th';d.textContent=pick(T);$('#thoughts').prepend(d);while($('#thoughts').children.length>4)$('#thoughts').lastChild.remove()}
+setInterval(thought,22000);
+
+/* ---------- orb ---------- */
+const cv=$('#orb'),g=cv.getContext('2d'),P=Array.from({length:110},(_,i)=>({a:Math.random()*6.28,r:.55+Math.random()*.4,s:(Math.random()-.5)*.01,z:Math.random()}));let tt=0;
+function orb(){tt+=.016;const w=500,c=w/2,amp={idle:.03,think:.12,speak:.09,listen:.07}[state];g.clearRect(0,0,w,w);
+ const hue=jx?352:200-M.joy*160,pulse=1+Math.sin(tt*(state==='think'?7:state==='speak'?9:1.6))*amp;
+ const gr=g.createRadialGradient(c,c,10,c,c,150*pulse);gr.addColorStop(0,`hsla(${hue},95%,70%,.95)`);gr.addColorStop(.5,`hsla(${hue},90%,55%,.35)`);gr.addColorStop(1,'transparent');
+ g.fillStyle=gr;g.beginPath();g.arc(c,c,150*pulse,0,6.28);g.fill();
+ g.strokeStyle=`hsla(${hue},90%,70%,.5)`;g.lineWidth=2;
+ for(let k=0;k<3;k++){g.beginPath();g.ellipse(c,c,200-k*28,70+k*40,tt*(.3+k*.2)*(k%2?-1:1)*(1+M.energy),0,6.28);g.stroke()}
+ P.forEach(p=>{p.a+=p.s*(1+M.energy*2)*(state==='think'?4:1);const r=p.r*210*(1+Math.sin(tt*2+p.z*9)*amp);g.fillStyle=`hsla(${hue+p.z*30},90%,75%,${.3+p.z*.6})`;g.fillRect(c+Math.cos(p.a)*r,c+Math.sin(p.a)*r,2+p.z*2,2+p.z*2)});
+ requestAnimationFrame(orb)}
+function sysTick(){$('#sys').innerHTML=`${navigator.onLine?'Network online':'Offline'}<br>${new Date().toLocaleTimeString()}`;navigator.getBattery&&navigator.getBattery().then(b=>$('#sys').innerHTML+=`<br>Battery ${Math.round(b.level*100)}%${b.charging?' (charging)':''}`).catch(()=>{})}
+setInterval(sysTick,15000);
+
+/* ---------- boot ---------- */
+S.visits++;save();drawVit();drawLists();sysTick();orb();setTimeout(thought,1500);
+const h=new Date().getHours();
+setTimeout(()=>oryan(S.visits>1?`Welcome back${S.name?', '+esc(S.name):''}. I kept your ${S.notes.length} notes and ${S.todos.filter(t=>!t.d).length} open tasks safe. Where shall we start?`:`Hello. I'm Oryan. I've only just woken up, and I'd like to know who I'm working with. What's your name? (Say “my name is …”)`),600);
+</script></body></html>
